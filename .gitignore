@@ -1,0 +1,51 @@
+# Build artifacts
+*.o
+*.obj
+*.exe
+*.out
+*.lib
+*.dll
+*.so
+build/
+Debug_FLASH/
+Debug_RAM/
+Release/
+
+# IDE-specific files
+# Visual Studio
+.vs/
+*.suo
+*.user
+*.ncb
+*.opendb
+*.tlog
+*.vcproj.filters
+*.vcxproj.user
+*.pdb
+*.ilk
+
+# Xcode
+build/
+*.pbxuser
+*.mode1v3
+*.xcscmblueprint
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+
+# Eclipse CDT
+.project
+.cproject
+.settings/
+
+# CLion
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*~
+#*#
+*.bak
+*.swp
