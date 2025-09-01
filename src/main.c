@@ -35,6 +35,7 @@ uint16_t cnt=0;
 /* LPIT channel used */
 #define LPIT_CHANNEL        0UL
 #define LPIT_Channel_IRQn   LPIT0_Ch0_IRQn
+#define LPUART_INIT			lpuart_2_InitConfig0
 /*!
   \brief The main function for the project.
   \details The startup initialization sequence is the following:
@@ -97,6 +98,45 @@ void LPIT_Init(void)
 	 */
 }
 
+/* Welcome message displayed at the console */
+#define welcomeMsg "This example is an simple echo using LPUART\r\n\
+it will send back any character you send to it.\r\n\
+The board will greet you if you send 'Hello Board'\r\
+\nNow you can begin typing:\r\n"
+
+/* Error message displayed at the console, in case data is received erroneously */
+#define errorMsg "An error occurred! The application will stop!\r\n"
+
+/* Timeout in ms for blocking operations */
+#define TIMEOUT     500U
+
+/* Receive buffer size */
+#define BUFFER_SIZE 256U
+
+/* Buffer used to receive data from the console */
+uint8_t buffer[BUFFER_SIZE];
+uint8_t bufferIdx;
+
+/* UART rx callback for continuous reception, byte by byte */
+void rxCallback(void *driverState, uart_event_t event, void *userData)
+{
+    /* Unused parameters */
+    (void)driverState;
+    (void)userData;
+
+    /* Check the event type */
+    if (event == UART_EVENT_RX_FULL)
+    {
+        /* The reception stops when newline is received or the buffer is full */
+        if ((buffer[bufferIdx] != '\n') && (bufferIdx != (BUFFER_SIZE - 2U)))
+        {
+            /* Update the buffer index and the rx buffer */
+            bufferIdx++;
+            LPUART_DRV_SetRxBuffer(INST_LPUART_1, &buffer[bufferIdx], 1U);
+        }
+    }
+}
+
 int main(void)
 {
     /* Write your code here */
@@ -119,6 +159,14 @@ int main(void)
 	  lcd_init();
 	  LPIT_Init();
 
+
+	  /* Initialize LPUART instance */
+	  LPUART_DRV_Init(INST_LPUART_1, &lpUartState1, &lpuart_1_InitConfig0);
+	  /* Install the callback for rx events */
+	  LPUART_DRV_InstallRxCallback(INST_LPUART_1, rxCallback, NULL);
+	  /* Send a welcome message */
+	  LPUART_DRV_SendDataBlocking(INST_LPUART_1, (uint8_t *)welcomeMsg, strlen(welcomeMsg), TIMEOUT);
+
     for(;;)
     {
     	OSIF_TimeDelay(1);
@@ -129,7 +177,7 @@ int main(void)
     	if(sysTick_1ms>=500)
     	{
     		sysTick_1ms=0;
-
+    		LPUART_DRV_SendDataBlocking(INST_LPUART_1, (uint8_t *)welcomeMsg, strlen(welcomeMsg), TIMEOUT);
 			switch(timeCnt)
 			{
 				case 0:
