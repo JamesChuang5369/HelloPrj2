@@ -18,6 +18,7 @@
 
 volatile int exit_code = 0;
 /* User includes */
+#include "helper_functions.h"
 #include <stdint.h>
 #include "board.h"
 #include "publicFunc.h"
@@ -31,6 +32,16 @@ volatile long 		 count;
 uint16_t timeCnt=0;
 uint16_t sysTick_1ms=0;
 uint16_t cnt=0;
+
+/* Write your local variable definition here */
+/* Variables in which we store data from ADC */
+uint16_t adcRawValue;
+uint16_t adcMax;
+float adcValue;
+
+/* Buffer used to store processed data for serial communication */
+char msg[255] =
+{ 0, };
 
 /* LPIT channel used */
 #define LPIT_CHANNEL        0UL
@@ -160,35 +171,79 @@ void print(const char *sourceStr)
     }
 }
 
+void ADC_READ(void)
+{
+	/* Configure ADC channel and software trigger a conversion */
+	ADC_DRV_ConfigChan(ADC_INSTANCE, 0U, &ADC_0_ChnConfig0);
+	/* Wait for the conversion to be done */
+	ADC_DRV_WaitConvDone(ADC_INSTANCE);
+	/* Store the channel result into a local variable */
+	ADC_DRV_GetChanResult(ADC_INSTANCE, 0U, &adcRawValue);
+
+	/* Process the result to get the value in volts */
+	adcValue = ((float) adcRawValue / adcMax) * (ADC_VREFH - ADC_VREFL);
+	/* And convert it to string */
+	floatToStr(&adcValue, msg, 5);
+
+	/* Send the result to the user via LPUART */
+	print(headerStr);
+	print(msg);
+	print(" V\r\n");
+}
+
+
 int main(void)
 {
     /* Write your code here */
 	  status_t error;
 	  uint16_t timeCnt=0;
 
-	  /* Configure clocks for PORT */
-	  error = CLOCK_DRV_Init(&clockMan1_InitConfig0);
-	  DEV_ASSERT(error == STATUS_SUCCESS);
-	  /* Set pins as GPIO */
-	  error = PINS_DRV_Init(NUM_OF_CONFIGURED_PINS0, g_pin_mux_InitConfigArr0);
-	  DEV_ASSERT(error == STATUS_SUCCESS);
+	/* Enable the floating point unit */
+	enableFPU();
 
-	  /* Set Output value LED0 & LED1 */
-	  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
-	  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
-	  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
+	/* Configure clocks for PORT */
+	error = CLOCK_DRV_Init(&clockMan1_InitConfig0);
+	DEV_ASSERT(error == STATUS_SUCCESS);
+	/* Set pins as GPIO */
+	error = PINS_DRV_Init(NUM_OF_CONFIGURED_PINS0, g_pin_mux_InitConfigArr0);
+	DEV_ASSERT(error == STATUS_SUCCESS);
+
+	/* Set Output value LED0 & LED1 */
+	PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
+	PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
+	PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
 
 
-	  lcd_init();
-	  LPIT_Init();
+	lcd_init();
+	LPIT_Init();
+
+	/* Get ADC max value from the resolution */
+	if (ADC_0_ConvConfig0.resolution == ADC_RESOLUTION_8BIT)
+		adcMax = (uint16_t) (1 << 8);
+	else if (ADC_0_ConvConfig0.resolution == ADC_RESOLUTION_10BIT)
+		adcMax = (uint16_t) (1 << 10);
+	else
+		adcMax = (uint16_t) (1 << 12);
+
+	/* Configure and calibrate the ADC converter
+	 *  -   See ADC component for the configuration details
+	 */
+
+	DEV_ASSERT(ADC_0_ChnConfig0.channel == ADC_CHN);
+
+	ADC_DRV_ConfigConverter(ADC_INSTANCE, &ADC_0_ConvConfig0);
+	ADC_DRV_AutoCalibration(ADC_INSTANCE);
 
 
-	  /* Initialize LPUART instance */
-	  LPUART_DRV_Init(INST_LPUART_1, &lpUartState1, &lpuart_1_InitConfig0);
-	  /* Install the callback for rx events */
-	  LPUART_DRV_InstallRxCallback(INST_LPUART_1, rxCallback, NULL);
-	  /* Send a welcome message */
-	  LPUART_DRV_SendDataBlocking(INST_LPUART_1, (uint8_t *)welcomeMsg, strlen(welcomeMsg), TIMEOUT);
+	/* Initialize LPUART instance */
+	LPUART_DRV_Init(INST_LPUART_1, &lpUartState1, &lpuart_1_InitConfig0);
+	/* Install the callback for rx events */
+	LPUART_DRV_InstallRxCallback(INST_LPUART_1, rxCallback, NULL);
+	/* Send a welcome message */
+	LPUART_DRV_SendDataBlocking(INST_LPUART_1, (uint8_t *)welcomeMsg, strlen(welcomeMsg), TIMEOUT);
+
+	/* Send a welcome message via LPUART */
+	print(welcomeStr);
 
     for(;;)
     {
@@ -200,7 +255,8 @@ int main(void)
     	if(sysTick_1ms>=500)
     	{
     		sysTick_1ms=0;
-    		LPUART_DRV_SendDataBlocking(INST_LPUART_1, (uint8_t *)welcomeMsg, strlen(welcomeMsg), TIMEOUT);
+    		//LPUART_DRV_SendDataBlocking(INST_LPUART_1, (uint8_t *)welcomeMsg, strlen(welcomeMsg), TIMEOUT);
+    		ADC_READ();
 			switch(timeCnt)
 			{
 				case 0:
