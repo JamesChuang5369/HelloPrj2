@@ -24,6 +24,8 @@
 #include "peripherals_lpuart_1.h"
 #include "peripherals_adc_config_1.h"
 #include "peripherals_edma_config_1.h"
+#include "peripherals_adc_config_2.h"
+#include "peripherals_can_pal_1.h"
 
 
 #endif /* SDK_PROJECT_CONFIG_H_ */

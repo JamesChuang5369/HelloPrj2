@@ -30,16 +30,71 @@
 #define EVB
 
 #ifdef EVB
-    #define ADC_INSTANCE    0UL
-    #define ADC_CHN         ADC_INPUTCHAN_EXT12
+    #define ADC0_INSTANCE    0UL
+    #define ADC0_CHN         ADC_INPUTCHAN_EXT12
+    #define ADC1_INSTANCE    1UL
+    #define ADC1_CHN         ADC_INPUTCHAN_EXT6
     #define ADC_VREFH       5.0f
     #define ADC_VREFL       0.0f
+
+
 #else
-    #define ADC_INSTANCE    1UL
-    #define ADC_CHN         ADC_INPUTCHAN_EXT10
-    #define ADC_VREFH       5.0f
-    #define ADC_VREFL       0.0f
+    #define ADC0_INSTANCE    1UL
+    #define ADC0_CHN         ADC_INPUTCHAN_EXT10
+    #define ADC0_VREFH       5.0f
+    #define ADC0_VREFL       0.0f
 #endif
+
+#define EVB
+
+#ifdef EVB
+    #define LED_PORT        PORTD
+    #define GPIO_PORT       PTD
+    #define PCC_INDEX       PCC_PORTD_INDEX
+    #define LED0            15U
+    #define LED1            16U
+    #define BTN_GPIO        PTC
+    #define BTN1_PIN        13U
+    #define BTN2_PIN        12U
+    #define BTN_PORT        PORTC
+    #define BTN_PORT_IRQn   PORTC_IRQn
+#else
+    #define LED_PORT        PORTC
+    #define GPIO_PORT       PTC
+    #define PCC_INDEX       PCC_PORTC_INDEX
+    #define LED0            0U
+    #define LED1            1U
+    #define BTN_GPIO        PTC
+    #define BTN1_PIN        13U
+    #define BTN2_PIN        12U
+    #define BTN_PORT        PORTC
+    #define BTN_PORT_IRQn   PORTC_IRQn
+#endif
+
+/* Use this define to specify if the application runs as master or slave */
+#define MASTER
+/* #define SLAVE */
+
+/* Definition of the TX and RX message buffers depending on the bus role */
+#if defined(MASTER)
+    #define TX_MAILBOX  (1UL)
+    #define TX_MSG_ID   (0x123)
+    #define RX_MAILBOX  (0UL)
+    #define RX_MSG_ID   (2UL)
+#elif defined(SLAVE)
+    #define TX_MAILBOX  (0UL)
+    #define TX_MSG_ID   (2UL)
+    #define RX_MAILBOX  (1UL)
+    #define RX_MSG_ID   (1UL)
+#endif
+
+typedef enum
+{
+    LED0_CHANGE_REQUESTED = 0x00U,
+    LED1_CHANGE_REQUESTED = 0x01U
+} can_commands_list;
+
+
 
 /* lcd mapping */
 

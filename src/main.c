@@ -22,39 +22,40 @@ volatile int exit_code = 0;
 #include <stdint.h>
 #include "board.h"
 #include "publicFunc.h"
+#include "publicVar.h"
+#include "LCD.h"
+#include "ADC.h"
 
-const unsigned char  upper_line[] = "KL25Z 16x2 LCD";
-const unsigned char  lower_line[] = "Using KSDK 1.3";
+#define _testPIN_Toggle {PINS_DRV_TogglePins(PTE, 1 << 16);}
 
-const unsigned char  initLCD[8]={0x02, 0x28, 0x0C,0x06,0x01,0x00};
-volatile long 		 count;
-
+uint8_t ledRequested = (uint8_t)LED0_CHANGE_REQUESTED;
 uint16_t timeCnt=0;
 uint16_t sysTick_1ms=0;
 uint16_t cnt=0;
+////==============================================================================
+//// Public Types
+////==============================================================================
+#define TaskTAB_NUM  6 //任務數量
 
-/* Write your local variable definition here */
-/* Variables in which we store data from ADC */
-uint16_t adcRawValue;
-uint16_t adcMax;
-float adcValue;
-
-/* Buffer used to store processed data for serial communication */
-char msg[255] =
-{ 0, };
+////
+TaskTimTypeDef TaskTimTab[TaskTAB_NUM] =
+{
+  {1, 0, 3000,      *Task00},          //Task00 3000數值是設定的定時目標值，如果覺得反應過慢，可以將此值設定小
+  {1, 0, 300,       *Task01},          //Task01
+  {1, 0, 30,        *Task02},          //Task02
+  {1, 0, 3,         *Task03},          //Task03
+  {1, 0, 3,          *Task04},          //Task04
+  {1, 0, 0xFFFFFFFF, *Task05},          //Task05
+};
 
 /* LPIT channel used */
 #define LPIT_CHANNEL        0UL
 #define LPIT_Channel_IRQn   LPIT0_Ch0_IRQn
 #define LPUART_INIT			lpuart_2_InitConfig0
-/*!
-  \brief The main function for the project.
-  \details The startup initialization sequence is the following:
- * - startup asm routine
- * - main()
-*/
 
-/*!
+
+
+/*
  * @brief: LPIT interrupt handler.
  *         When an interrupt occurs clear channel flag and toggle LED0
  */
@@ -66,24 +67,24 @@ void LPIT_ISR(void)
 		LPIT_DRV_ClearInterruptFlagTimerChannels(INST_LPIT_CONFIG_1, (1 << LPIT_CHANNEL));
 
 		sysTick_1ms++;
+//		PINS_DRV_TogglePins(PTE, 1 << 16);
+		_testPIN_Toggle;
+	    for(uint8_t i=0; i<TaskTAB_NUM; i++)
+	    {
+	      if(TaskTimTab[i].flag == 1)
+	      {
+	        if(TaskTimTab[i].numcount< TaskTimTab[i].target)
+	        	TaskTimTab[i].numcount++;
+	        else
+	        {
+	        	TaskTimTab[i].flag = 0;
+	        	TaskTimTab[i].numcount=0;
+	        }
+	      }
+	    }
 	}
 }
 
-/*!
-  \brief The main function for the project.
-  \details The startup initialization sequence is the following:
- * - startup asm routine
- * - main()
-*/
-uint16_t add(uint8_t a, uint8_t b) {
-    return a + b;
-}
-uint16_t mul(uint8_t a, uint8_t b) {
-    return a * b;
-}
-uint16_t arithm_op (uint16_t (*callback_func)(uint8_t, uint8_t),uint8_t a, uint8_t b) {
-    return callback_func(a,b);
-}
 
 void LPIT_Init(void)
 {
@@ -109,20 +110,7 @@ void LPIT_Init(void)
 	 */
 }
 
-/* Welcome message displayed at the console */
-#define welcomeMsg "This example is an simple echo using LPUART\r\n\
-it will send back any character you send to it.\r\n\
-The board will greet you if you send 'Hello Board'\r\
-\nNow you can begin typing:\r\n"
 
-/* Error message displayed at the console, in case data is received erroneously */
-#define errorMsg "An error occurred! The application will stop!\r\n"
-
-/* Timeout in ms for blocking operations */
-#define TIMEOUT     500U
-
-/* Receive buffer size */
-#define BUFFER_SIZE 256U
 
 /* Buffer used to receive data from the console */
 uint8_t buffer[BUFFER_SIZE];
@@ -148,16 +136,6 @@ void rxCallback(void *driverState, uart_event_t event, void *userData)
     }
 }
 
-
-#define welcomeStr "This is an ADC example, it will show you the value converted"\
-                   "\r\nfrom ADC1 Input 11 (or ADC0 Input 12 for EVB )\r\n"
-#define headerStr  "ADC result: "
-
-/* brief: Send a string to user via LPUART
- * param sourceStr: pointer to the array of characters
- *                  that you wish to send.
- * return:          None
- */
 void print(const char *sourceStr)
 {
     uint32_t bytesRemaining;
@@ -171,32 +149,128 @@ void print(const char *sourceStr)
     }
 }
 
-void ADC_READ(void)
+
+// COPY FROM CAN_test1
+/******************************************************************************
+ * Function prototypes
+ ******************************************************************************/
+void buttonISR(void);
+void GPIOInit(void);
+
+/* User includes */
+
+/******************************************************************************
+ * Functions
+ ******************************************************************************/
+
+/**
+ * Button interrupt handler
+ */
+void buttonISR(void)
 {
-	/* Configure ADC channel and software trigger a conversion */
-	ADC_DRV_ConfigChan(ADC_INSTANCE, 0U, &ADC_0_ChnConfig0);
-	/* Wait for the conversion to be done */
-	ADC_DRV_WaitConvDone(ADC_INSTANCE);
-	/* Store the channel result into a local variable */
-	ADC_DRV_GetChanResult(ADC_INSTANCE, 0U, &adcRawValue);
+    /* Check if one of the buttons was pressed */
+    uint32_t buttonsPressed = PINS_DRV_GetPortIntFlag(BTN_PORT) &
+                                           ((1 << BTN1_PIN) | (1 << BTN2_PIN));
+    bool sendFrame = false;
 
-	/* Process the result to get the value in volts */
-	adcValue = ((float) adcRawValue / adcMax) * (ADC_VREFH - ADC_VREFL);
-	/* And convert it to string */
-	floatToStr(&adcValue, msg, 5);
+    if(buttonsPressed != 0)
+    {
 
-	/* Send the result to the user via LPUART */
-	print(headerStr);
-	print(msg);
-	print(" V\r\n");
+        /* Set FlexCAN TX value according to the button pressed */
+        switch (buttonsPressed)
+        {
+            case (1 << BTN1_PIN):
+                ledRequested = LED0_CHANGE_REQUESTED;
+                sendFrame = true;
+                /* Clear interrupt flag */
+                PINS_DRV_ClearPinIntFlagCmd(BTN_PORT, BTN1_PIN);
+                break;
+            case (1 << BTN2_PIN):
+                ledRequested = LED1_CHANGE_REQUESTED;
+                sendFrame = true;
+                /* Clear interrupt flag */
+                PINS_DRV_ClearPinIntFlagCmd(BTN_PORT, BTN2_PIN);
+                break;
+            default:
+                PINS_DRV_ClearPortIntFlagCmd(BTN_PORT);
+                break;
+        }
+
+        if (sendFrame)
+        {
+            /* Set information about the data to be sent
+             *  - Standard message ID
+             *  - Bit rate switch enabled to use a different bitrate for the data segment
+             *  - Flexible data rate enabled
+             *  - Use zeros for FD padding
+             */
+            can_buff_config_t buffCfg =  {
+                .enableFD = true,
+                .enableBRS = true,
+                .fdPadding = 0U,
+                .idType = CAN_MSG_ID_STD,
+                .isRemote = false
+            };
+
+            /* Configure TX buffer with index TX_MAILBOX*/
+            CAN_ConfigTxBuff(&can_pal1_instance, TX_MAILBOX, &buffCfg);
+
+            /* Prepare message to be sent */
+            can_message_t message = {
+                .cs = 0U,
+                .id = TX_MSG_ID,
+                .data[0] = ledRequested,
+                .length = 9U
+            };
+
+            /* Send the information via CAN */
+            CAN_Send(&can_pal1_instance, TX_MAILBOX, &message);
+        }
+    }
 }
 
+
+
+/*
+ * @brief Function which configures the LEDs and Buttons
+ */
+void GPIOInit(void)
+{
+//    /* Output direction for LEDs */
+//   PINS_DRV_SetPinsDirection(GPIO_PORT, (1 << LED1) | (1 << LED0));
+//
+//    /* Set Output value LEDs */
+//    PINS_DRV_ClearPins(GPIO_PORT, (1 << LED1) | (1 << LED0));
+//
+//    /* Setup button pin */
+//    PINS_DRV_SetPinsDirection(BTN_GPIO, ~((1 << BTN1_PIN)|(1 << BTN2_PIN)));
+
+    /* Setup button pins interrupt */
+    PINS_DRV_SetPinIntSel(BTN_PORT, BTN1_PIN, PORT_INT_RISING_EDGE);
+    PINS_DRV_SetPinIntSel(BTN_PORT, BTN2_PIN, PORT_INT_RISING_EDGE);
+
+    /* Install buttons ISR */
+    INT_SYS_InstallHandler(BTN_PORT_IRQn, &buttonISR, NULL);
+
+    /* Enable buttons interrupt */
+    INT_SYS_EnableIRQ(BTN_PORT_IRQn);
+}
+
+
+/*!
+  \brief The main function for the project.
+  \details The startup initialization sequence is the following:
+ * - __start (startup asm routine)
+ * - __init_hardware()
+ * - main()
+ *     - Common_Init()
+ *     - Peripherals_Init()
+*/
 
 int main(void)
 {
     /* Write your code here */
 	  status_t error;
-	  uint16_t timeCnt=0;
 
 	/* Enable the floating point unit */
 	enableFPU();
@@ -213,27 +287,15 @@ int main(void)
 	PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
 	PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
 
+    /* Do the initializations required for this application */
+	   /* Do the initializations required for this application */
+	    GPIOInit();
 
 	lcd_init();
 	LPIT_Init();
 
-	/* Get ADC max value from the resolution */
-	if (ADC_0_ConvConfig0.resolution == ADC_RESOLUTION_8BIT)
-		adcMax = (uint16_t) (1 << 8);
-	else if (ADC_0_ConvConfig0.resolution == ADC_RESOLUTION_10BIT)
-		adcMax = (uint16_t) (1 << 10);
-	else
-		adcMax = (uint16_t) (1 << 12);
-
-	/* Configure and calibrate the ADC converter
-	 *  -   See ADC component for the configuration details
-	 */
-
-	DEV_ASSERT(ADC_0_ChnConfig0.channel == ADC_CHN);
-
-	ADC_DRV_ConfigConverter(ADC_INSTANCE, &ADC_0_ConvConfig0);
-	ADC_DRV_AutoCalibration(ADC_INSTANCE);
-
+	ADC0_init();
+	ADC1_init();
 
 	/* Initialize LPUART instance */
 	LPUART_DRV_Init(INST_LPUART_1, &lpUartState1, &lpuart_1_InitConfig0);
@@ -245,77 +307,150 @@ int main(void)
 	/* Send a welcome message via LPUART */
 	print(welcomeStr);
 
+    CAN_Init(&can_pal1_instance, &can_pal1_Config0);
+
+    /* Set information about the data to be sent
+     *  - Standard message ID
+     *  - Bit rate switch enabled to use a different bitrate for the data segment
+     *  - Flexible data rate enabled
+     *  - Use zeros for FD padding
+     */
+    can_buff_config_t buffCfg =  {
+        .enableFD = true,
+        .enableBRS = true,
+        .fdPadding = 0U,
+        .idType = CAN_MSG_ID_STD,
+        .isRemote = false
+    };
+
+    /* Configure RX buffer with index RX_MAILBOX */
+    CAN_ConfigRxBuff(&can_pal1_instance, RX_MAILBOX, &buffCfg, RX_MSG_ID);
+
+
     for(;;)
     {
-    	OSIF_TimeDelay(1);
-
-
-    	//PINS_DRV_TogglePins(LED_GPIO_PORT, 1 << LED1);
+        for(uint8_t i=0; i<TaskTAB_NUM; i++)
+        {
+            if(TaskTimTab[i].flag == 0)
+            {
+                TaskTimTab[i].flag  = 1;
+                TaskTimTab[i].numcount= 0;
+                TaskTimTab[i].fun();
+            }
+        }
+        //PINS_DRV_TogglePins(LED_PORT, 1 << Red_LED);
 
     	if(sysTick_1ms>=500)
     	{
+            PINS_DRV_ClearPins(GPIO_PORT, (1 << LED0));
     		sysTick_1ms=0;
     		//LPUART_DRV_SendDataBlocking(INST_LPUART_1, (uint8_t *)welcomeMsg, strlen(welcomeMsg), TIMEOUT);
-    		ADC_READ();
-			switch(timeCnt)
-			{
-				case 0:
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Red_LED);
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Blue_LED);
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					break;
-				case 2:
-					  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Blue_LED);
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					break;
-				case 4:
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Red_LED);
-					  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					break;
-				case 6:
-					  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
-					  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					break;
-				case 8:
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Red_LED);
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Blue_LED);
-					  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					break;
-				case 10:
-					  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Blue_LED);
-					  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					break;
-				case 12:
-					  PINS_DRV_ClearPins(LED_PORT, 1 << Red_LED);
-					  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
-					  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					break;
-				case 14:
-					  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
-					  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
-					  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					break;
-				default:
-					PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
-					PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
-					PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
-					timeCnt++;
-					if(timeCnt>=14)
-						timeCnt=0;
-			}
+    		ADC0_READ();
+    		ADC1_READ();
+
+    		instruction(0xC0); //Second line
+    		text((unsigned char *)&"ADC1=");
+    		text((unsigned char *)&msg);
+    		text((unsigned char *)&"V    ");
+            PINS_DRV_SetPins(GPIO_PORT, (1 << LED0));
+
+//			switch(timeCnt)
+//			{
+//				case 0:
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Red_LED);
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Blue_LED);
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					break;
+//				case 2:
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Blue_LED);
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					break;
+//				case 4:
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Red_LED);
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					break;
+//				case 6:
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					break;
+//				case 8:
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Red_LED);
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Blue_LED);
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					break;
+//				case 10:
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Blue_LED);
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					break;
+//				case 12:
+//					  PINS_DRV_ClearPins(LED_PORT, 1 << Red_LED);
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					break;
+//				case 14:
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
+//					  PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					break;
+//				default:
+//					PINS_DRV_SetPins(LED_PORT, 1 << Red_LED);
+//					PINS_DRV_SetPins(LED_PORT, 1 << Blue_LED);
+//					PINS_DRV_SetPins(LED_PORT, 1 << Green_LED);
+//					timeCnt++;
+//					if(timeCnt>=14)
+//						timeCnt=0;
+//			}
     	}
+
+        /* Define receive buffer */
+        can_message_t recvMsg;
+
+        /* Start receiving data in RX_MAILBOX. */
+        CAN_Receive(&can_pal1_instance, RX_MAILBOX, &recvMsg);
+
+        /* Wait until the previous FlexCAN receive is completed */
+
+
+//        while(CAN_GetTransferStatus(&can_pal1_instance, RX_MAILBOX) == STATUS_BUSY);
+//			/* Check the received message ID and payload */
+//			if((recvMsg.data[0] == LED0_CHANGE_REQUESTED) && (recvMsg.id == RX_MSG_ID))
+//			{
+//				/* Toggle output value LED0 */
+//				PINS_DRV_TogglePins(GPIO_PORT, (1 << LED0));
+//			}
+//			else if((recvMsg.data[0] == LED1_CHANGE_REQUESTED) && (recvMsg.id == RX_MSG_ID))
+//			{
+//				/* Toggle output value LED1 */
+//				PINS_DRV_TogglePins(GPIO_PORT, (1 << LED1));
+//			}
+        //}
+
+//	        if(CAN_GetTransferStatus(&can_pal1_instance, RX_MAILBOX) != STATUS_BUSY)
+//	        {
+//				/* Check the received message ID and payload */
+//				if((recvMsg.data[0] == LED0_CHANGE_REQUESTED) && (recvMsg.id == RX_MSG_ID))
+//				{
+//					/* Toggle output value LED0 */
+//					PINS_DRV_TogglePins(GPIO_PORT, (1 << LED0));
+//				}
+//				else if((recvMsg.data[0] == LED1_CHANGE_REQUESTED) && (recvMsg.id == RX_MSG_ID))
+//				{
+//					/* Toggle output value LED1 */
+//					PINS_DRV_TogglePins(GPIO_PORT, (1 << LED1));
+//				}
+//	        }
     }
     return exit_code;
 }

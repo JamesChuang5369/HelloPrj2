@@ -15,10 +15,16 @@
 #include "publicVar.h"
 
 //-----------------------------------------------------------------------
-// Macros
+// Variables
 //-----------------------------------------------------------------------
-#define 	BOARD_PIT_INSTANCE  	0
 
+volatile bool pitIsrFlag[2];
+//
+const uint8_t upper_line[] = "KL25Z 16x2 LCD";
+const uint8_t lower_line[] = "Using KSDK 1.3";
+
+const uint8_t initLCD[8]={0x02, 0x28, 0x0C,0x06,0x01,0x00};
+volatile long 		 count;
 
 //-----------------------------------------------------------------------
 // Function Prototypes
@@ -71,7 +77,6 @@ void SetUp(){
 		}
 }
 
-//-----------------------------------------------------------------------
 //-----------------------------------------------------------------------
 
 void instruction(unsigned char x){

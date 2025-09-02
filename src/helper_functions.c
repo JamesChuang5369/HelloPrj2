@@ -23,8 +23,7 @@
  * @param destStr:   pointer to the destination string
  * @param maxLen:    maximum lenght of the string
  ***********************************/
-void
-floatToStr (const float *srcValue, char *destStr, uint8_t maxLen)
+void floatToStr (const float *srcValue, uint8_t *destStr, uint8_t maxLen)
 {
   uint8_t i, lessThanOne = 0;
   float tempVal = (*srcValue);

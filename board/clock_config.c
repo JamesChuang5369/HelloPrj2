@@ -36,23 +36,23 @@ called_from_default_init: true
 outputs:
 - {id: ADC0_CLK.outFreq, value: 8 MHz}
 - {id: ADC1_CLK.outFreq, value: 8 MHz}
-- {id: BUS_CLK.outFreq, value: 48 MHz}
+- {id: BUS_CLK.outFreq, value: 28 MHz}
 - {id: CLKOUT.outFreq, value: 48 MHz}
-- {id: CMP0_CLK.outFreq, value: 48 MHz}
-- {id: CORE_CLK.outFreq, value: 48 MHz}
-- {id: CRC0_CLK.outFreq, value: 48 MHz}
-- {id: DMA0_CLK.outFreq, value: 48 MHz}
-- {id: DMAMUX0_CLK.outFreq, value: 48 MHz}
-- {id: EIM0_CLK.outFreq, value: 48 MHz}
-- {id: ERM0_CLK.outFreq, value: 48 MHz}
-- {id: EWM0_CLK.outFreq, value: 48 MHz}
+- {id: CMP0_CLK.outFreq, value: 28 MHz}
+- {id: CORE_CLK.outFreq, value: 56 MHz}
+- {id: CRC0_CLK.outFreq, value: 28 MHz}
+- {id: DMA0_CLK.outFreq, value: 56 MHz}
+- {id: DMAMUX0_CLK.outFreq, value: 28 MHz}
+- {id: EIM0_CLK.outFreq, value: 56 MHz}
+- {id: ERM0_CLK.outFreq, value: 56 MHz}
+- {id: EWM0_CLK.outFreq, value: 28 MHz}
 - {id: FIRCDIV1_CLK.outFreq, value: 48 MHz}
 - {id: FIRCDIV2_CLK.outFreq, value: 48 MHz}
-- {id: FLASH_CLK.outFreq, value: 24 MHz}
-- {id: FLEXCAN0_CLK.outFreq, value: 48 MHz}
-- {id: FLEXCAN1_CLK.outFreq, value: 48 MHz}
-- {id: FLEXCAN2_CLK.outFreq, value: 48 MHz}
-- {id: FTFC0_CLK.outFreq, value: 24 MHz}
+- {id: FLASH_CLK.outFreq, value: 56/3 MHz}
+- {id: FLEXCAN0_CLK.outFreq, value: 56 MHz}
+- {id: FLEXCAN1_CLK.outFreq, value: 56 MHz}
+- {id: FLEXCAN2_CLK.outFreq, value: 56 MHz}
+- {id: FTFC0_CLK.outFreq, value: 56/3 MHz}
 - {id: FTM0_CLK.outFreq, value: 8 MHz}
 - {id: FTM1_CLK.outFreq, value: 8 MHz}
 - {id: FTM2_CLK.outFreq, value: 8 MHz}
@@ -69,16 +69,16 @@ outputs:
 - {id: LPUART0_CLK.outFreq, value: 8 MHz}
 - {id: LPUART1_CLK.outFreq, value: 8 MHz}
 - {id: LPUART2_CLK.outFreq, value: 8 MHz}
-- {id: MPU0_CLK.outFreq, value: 48 MHz}
-- {id: MSCM0_CLK.outFreq, value: 48 MHz}
-- {id: PDB0_CLK.outFreq, value: 48 MHz}
-- {id: PDB1_CLK.outFreq, value: 48 MHz}
-- {id: PORTA_CLK.outFreq, value: 48 MHz}
-- {id: PORTB_CLK.outFreq, value: 48 MHz}
-- {id: PORTC_CLK.outFreq, value: 48 MHz}
-- {id: PORTD_CLK.outFreq, value: 48 MHz}
-- {id: PORTE_CLK.outFreq, value: 48 MHz}
-- {id: RTC0_CLK.outFreq, value: 48 MHz}
+- {id: MPU0_CLK.outFreq, value: 56 MHz}
+- {id: MSCM0_CLK.outFreq, value: 56 MHz}
+- {id: PDB0_CLK.outFreq, value: 56 MHz}
+- {id: PDB1_CLK.outFreq, value: 56 MHz}
+- {id: PORTA_CLK.outFreq, value: 28 MHz}
+- {id: PORTB_CLK.outFreq, value: 28 MHz}
+- {id: PORTC_CLK.outFreq, value: 28 MHz}
+- {id: PORTD_CLK.outFreq, value: 28 MHz}
+- {id: PORTE_CLK.outFreq, value: 28 MHz}
+- {id: RTC0_CLK.outFreq, value: 28 MHz}
 - {id: RTC_CLK.outFreq, value: 48 MHz}
 - {id: SCGCLKOUT.outFreq, value: 48 MHz}
 - {id: SIRCDIV1_CLK.outFreq, value: 8 MHz}
@@ -88,8 +88,8 @@ outputs:
 - {id: SPLLDIV1_CLK.outFreq, value: 112 MHz}
 - {id: SPLLDIV2_CLK.outFreq, value: 112 MHz}
 - {id: SPLL_CLK_OUT.outFreq, value: 112 MHz}
-- {id: SYS_CLK.outFreq, value: 48 MHz}
-- {id: TRACE_CLK.outFreq, value: 48 MHz}
+- {id: SYS_CLK.outFreq, value: 56 MHz}
+- {id: TRACE_CLK.outFreq, value: 56 MHz}
 settings:
 - {id: 'HSRUN:SCG.DIVBUS.scale', value: '2', locked: true}
 - {id: 'HSRUN:SCG.DIVCORE.scale', value: '1', locked: true}
@@ -100,15 +100,17 @@ settings:
 - {id: PCC.PREDIVTRACE.scale, value: '1', locked: true}
 - {id: PCC.TRACE_FRAC.scale, value: '1', locked: true}
 - {id: RTCCLKSEL.sel, value: SCG.FIRCDIV1_CLK}
-- {id: 'RUN:SCG.DIVBUS.scale', value: '1', locked: true}
-- {id: 'RUN:SCG.DIVCORE.scale', value: '1', locked: true}
-- {id: 'RUN:SCG.DIVSLOW.scale', value: '2', locked: true}
-- {id: SCG.DIVBUS.scale, value: '1', locked: true}
-- {id: SCG.DIVCORE.scale, value: '1', locked: true}
-- {id: SCG.DIVSLOW.scale, value: '2', locked: true}
+- {id: 'RUN:SCG.DIVBUS.scale', value: '2', locked: true}
+- {id: 'RUN:SCG.DIVCORE.scale', value: '2', locked: true}
+- {id: 'RUN:SCG.DIVSLOW.scale', value: '3', locked: true}
+- {id: 'RUN:SCG.SCSSEL.sel', value: SCG.SPLL_CLK}
+- {id: SCG.DIVBUS.scale, value: '2', locked: true}
+- {id: SCG.DIVCORE.scale, value: '2', locked: true}
+- {id: SCG.DIVSLOW.scale, value: '3', locked: true}
 - {id: SCG.FIRCDIV1.scale, value: '1', locked: true}
 - {id: SCG.FIRCDIV2.scale, value: '1', locked: true}
 - {id: SCG.PREDIV.scale, value: '1', locked: true}
+- {id: SCG.SCSSEL.sel, value: SCG.SPLL_CLK}
 - {id: SCG.SIRCDIV1.scale, value: '1', locked: true}
 - {id: SCG.SIRCDIV2.scale, value: '1', locked: true}
 - {id: SCG.SOSCDIV1.scale, value: '1', locked: true}
@@ -415,10 +417,10 @@ clock_manager_user_config_t clockMan1_InitConfig0 = {
             .initialize = true,
             .rccrConfig =
             {
-                .src = SCG_SYSTEM_CLOCK_SRC_FIRC, /* Fast IRC */
-                .divCore = SCG_SYSTEM_CLOCK_DIV_BY_1,/* Core Clock Divider: divided by 1 */
-                .divBus = SCG_SYSTEM_CLOCK_DIV_BY_1,/* Bus Clock Divider: divided by 1 */
-                .divSlow = SCG_SYSTEM_CLOCK_DIV_BY_2,/* Slow Clock Divider: divided by 2 */
+                .src = SCG_SYSTEM_CLOCK_SRC_SYS_PLL,/* System PLL */
+                .divCore = SCG_SYSTEM_CLOCK_DIV_BY_2,/* Core Clock Divider: divided by 2 */
+                .divBus = SCG_SYSTEM_CLOCK_DIV_BY_2,/* Bus Clock Divider: divided by 2 */
+                .divSlow = SCG_SYSTEM_CLOCK_DIV_BY_3,/* Slow Clock Divider: divided by 3 */
             },
             .vccrConfig =
             {

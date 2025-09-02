@@ -8,14 +8,35 @@
 #ifndef LCD_H_
 #define LCD_H_
 
+//==============================================================================
+// Exported Global Constant Declarations
+// - Note: Each declaration should be preceded by "extern" keyword
+//==============================================================================
+extern const uint8_t  upper_line[];
+extern const uint8_t  lower_line[];
+
+extern const unsigned char  initLCD[8];
+extern volatile long count;
 
 //-----------------------------------------------------------------------
-// Variables
+// Macros
 //-----------------------------------------------------------------------
-//extern const unsigned char initLCD[8];
-//extern const unsigned char upper_line[];
-//volatile long count;
-volatile bool pitIsrFlag[2];
+#define 	BOARD_PIT_INSTANCE  	0
+
+/* Welcome message displayed at the console */
+#define welcomeMsg "This example is an simple echo using LPUART\r\n\
+it will send back any character you send to it.\r\n\
+The board will greet you if you send 'Hello Board'\r\
+\nNow you can begin typing:\r\n"
+
+/* Error message displayed at the console, in case data is received erroneously */
+#define errorMsg "An error occurred! The application will stop!\r\n"
+
+/* Timeout in ms for blocking operations */
+#define TIMEOUT     500U
+
+/* Receive buffer size */
+#define BUFFER_SIZE 256U
 
 //#include <pins_gpio_hw_access.h>
 //#include <pins_port_hw_access.h>
