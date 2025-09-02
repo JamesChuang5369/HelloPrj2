@@ -137,6 +137,29 @@ void rxCallback(void *driverState, uart_event_t event, void *userData)
     }
 }
 
+
+#define welcomeStr "This is an ADC example, it will show you the value converted"\
+                   "\r\nfrom ADC1 Input 11 (or ADC0 Input 12 for EVB )\r\n"
+#define headerStr  "ADC result: "
+
+/* brief: Send a string to user via LPUART
+ * param sourceStr: pointer to the array of characters
+ *                  that you wish to send.
+ * return:          None
+ */
+void print(const char *sourceStr)
+{
+    uint32_t bytesRemaining;
+
+    /* Send data via LPUART */
+    LPUART_DRV_SendData(INST_LPUART_1, (uint8_t *) sourceStr, strlen(sourceStr));
+    /* Wait for transmission to be successful */
+    while (LPUART_DRV_GetTransmitStatus(INST_LPUART_1, &bytesRemaining)
+            != STATUS_SUCCESS)
+    {
+    }
+}
+
 int main(void)
 {
     /* Write your code here */
